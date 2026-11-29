@@ -59,8 +59,8 @@ body.drawer-closed #stage{right:0}
 .chrome{position:absolute;inset:0;pointer-events:none;z-index:30}
 .chrome>*{position:absolute;pointer-events:auto}
 .chrome .cam{width:37px;height:37px;border-radius:50%;background:#000;box-shadow:0 0 0 1px rgba(255,255,255,.06) inset}
-.st-time{width:60px;text-align:center;font:600 16px/20px var(--font);color:#111;letter-spacing:-.01em}
-.st-ico{width:20px;height:20px;color:#111}
+.st-time{width:60px;text-align:center;font:700 17px/20px var(--font);color:#111;letter-spacing:-.01em}
+.st-ico{width:44px;height:44px;color:#111}
 .glass{background:rgba(255,255,255,.62);-webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6);border:1px solid rgba(255,255,255,.7);box-shadow:0 6px 20px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.08)}
 .gbtn{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:#14181F;font:600 18px/1 var(--font);cursor:pointer;padding:0}
 .capsule{border-radius:999px;display:flex;align-items:center;justify-content:center;padding:4px}
@@ -220,6 +220,14 @@ function setState(patch){ Object.assign(S, patch); render(); }
 const ICONS = {
   wifi:'<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1.2" fill="currentColor"/>',
 };
+// [S] status in iOS 27.1 on Duo: wifi sits inside a ring open at the bottom, 4 small dots in the gap
+const RING = (() => { const r = 19, c = 22, a0 = 125*Math.PI/180, a1 = 55*Math.PI/180;
+  const p = a => [ c + r*Math.cos(a), c + r*Math.sin(a) ].map(v => v.toFixed(2)).join(" ");
+  return `<svg viewBox="0 0 44 44" width="44" height="44" fill="none" stroke="currentColor" stroke-linecap="round">
+    <path d="M ${p(a0)} A ${r} ${r} 0 1 1 ${p(a1)}" stroke-width="2.6"/>
+    <g stroke-width="2.4"><path d="M12.5 19.5a13.5 13.5 0 0 1 19 0"/><path d="M16 23.2a8.5 8.5 0 0 1 12 0"/></g>
+    <circle cx="22" cy="27" r="2" fill="currentColor" stroke="none"/>
+    ${[16.5,20.2,23.8,27.5].map(x => `<circle cx="${x}" cy="40" r="1.2" fill="currentColor" stroke="none" opacity=".55"/>`).join("")}</svg>`; })();
 const svg = d => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 
 /* System chrome for an iOS 27.1 SDK app: status floats in a column (no black bar), app runs full-bleed under it */
@@ -232,7 +240,7 @@ function drawChrome(scr, sc, ctx){
     let h = "";
     if (outer) h += `<div class="cam" style="left:${cx-18.5}px;top:${47-18.5}px"></div>`;  // Dynamic Island: outer only [S]
     h += `<div class="st-time" style="left:${cx-30}px;top:${yTime-10}px">9:41</div>`;
-    h += `<div class="st-ico" style="left:${cx-10}px;top:${yWifi-10}px">${svg(ICONS.wifi)}</div>`;
+    h += `<div class="st-ico" style="left:${cx-22}px;top:${yWifi-22}px">${RING}</div>`;
     buttons.forEach((b,i) => h += `<button class="glass gbtn" data-tap data-act="${b.act}" style="left:${cx-24}px;top:${yBtn-24+i*60}px" aria-label="${b.label||""}">${b.html}</button>`);
     if (tabs && tabs.items.length){
       const n = tabs.items.length, ih = 56, hh = n*ih + 10;
@@ -245,7 +253,7 @@ function drawChrome(scr, sc, ctx){
     let h = "";
     if (sc.display === "outer") h += `<div class="cam" style="left:${sc.w-47-18.5}px;top:${y-18.5}px"></div>`;
     const tX = sc.display === "outer" ? tx - 40 : tx;
-    h += `<div class="st-time" style="left:${tX-30}px;top:${y-10}px">9:41</div><div class="st-ico" style="left:${tX+22}px;top:${y-10}px">${svg(ICONS.wifi)}</div>`;
+    h += `<div class="st-time" style="left:${tX-30}px;top:${y-10}px">9:41</div><div class="st-ico" style="left:${tX+30}px;top:${y-22}px">${RING}</div>`;
     buttons.forEach((b,i) => h += `<button class="glass gbtn" data-tap data-act="${b.act}" style="left:${tX-50-24-i*60}px;top:${y-24}px" aria-label="${b.label||""}">${b.html}</button>`);
     if (tabs && tabs.items.length){
       const n = tabs.items.length, w = n*DUO.capsule.tab + 8;
