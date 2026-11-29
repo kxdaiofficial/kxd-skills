@@ -452,14 +452,18 @@ const POSE_ICON = {   // drawn after the simulator's toolbar icons
 /* ---------------- fold / unfold / rotate motion ---------------- */
 function rotate(){
   if (busy) return; busy = true;
-  const devs = [...document.querySelectorAll(".device")], dir = UI.rot ? 1 : -1;
-  Promise.all(devs.map(d => d.animate(
-    [ { transform:d.style.transform + " rotate(0deg)", opacity:1 }, { transform:d.style.transform + ` rotate(${dir*90}deg)`, opacity:0 } ],
-    { duration:280, easing:"cubic-bezier(.5,0,.75,0)", fill:"forwards" }).finished)).then(() => {
-      UI.rot = UI.rot ? 0 : 1; render(); busy = false;
-      document.querySelectorAll(".device").forEach(d => d.animate([ { opacity:0 }, { opacity:1 } ], { duration:220 }));
-      toastContinuity();
-    });
+  // turn around the device's own centre, like the simulator: no fade, the new layout settles in place
+  const before = [...document.querySelectorAll(".device-wrap")].map(w => w.getBoundingClientRect());
+  const dir = UI.rot ? 1 : -1;
+  UI.rot = UI.rot ? 0 : 1; render();
+  const anims = [...document.querySelectorAll(".device-wrap")].map((w, i) => {
+    const r0 = before[i] || before[0], r1 = w.getBoundingClientRect();
+    const s = r0.width / r1.height;   // the new frame, turned back, has the old frame's size
+    w.style.transformOrigin = "50% 50%";
+    return w.animate([ { transform:`rotate(${-dir*90}deg) scale(${s})` }, { transform:"rotate(0deg) scale(1)" } ],
+      { duration:520, easing:"cubic-bezier(.3,.0,.2,1)" }).finished;
+  });
+  Promise.all(anims).then(() => { busy = false; toastContinuity(); });
 }
 let busy = false;
 function goPose(next, announce = true){
@@ -467,18 +471,17 @@ function goPose(next, announce = true){
   const crossing = (POSES[next].display !== POSES[UI.pose].display);
   if (!crossing){ UI.pose = next; render(); if (announce) toastContinuity(); return; }
   busy = true;
-  const devs = [...document.querySelectorAll(".device")];
   const closing = POSES[next].display === "outer";
-  Promise.all(devs.map(d => d.animate(
-    [ { transform:d.style.transform + " perspective(1400px) rotateY(0deg)", opacity:1 },
-      { transform:d.style.transform + ` perspective(1400px) rotateY(${closing ? 80 : -80}deg)`, opacity:.2 } ],
-    { duration:260, easing:"cubic-bezier(.5,0,.75,0)", fill:"forwards" }).finished)).then(() => {
+  const wraps = [...document.querySelectorAll(".device-wrap")];
+  wraps.forEach(w => w.style.transformOrigin = "50% 50%");
+  Promise.all(wraps.map(w => w.animate(
+    [ { transform:"perspective(1600px) rotateY(0deg)" }, { transform:`perspective(1600px) rotateY(${closing ? 90 : -90}deg)` } ],
+    { duration:240, easing:"cubic-bezier(.5,0,.75,0)", fill:"forwards" }).finished)).then(() => {
       UI.pose = next; render();
-      document.querySelectorAll(".device").forEach(d => d.animate(
-        [ { transform:d.style.transform + ` perspective(1400px) rotateY(${closing ? -80 : 80}deg)`, opacity:.2 },
-          { transform:d.style.transform + " perspective(1400px) rotateY(0deg)", opacity:1 } ],
-        { duration:340, easing:"cubic-bezier(.2,.8,.2,1)" }));
-      busy = false; if (announce) toastContinuity();
+      const back = [...document.querySelectorAll(".device-wrap")].map(w => { w.style.transformOrigin = "50% 50%";
+        return w.animate([ { transform:`perspective(1600px) rotateY(${closing ? -90 : 90}deg)` }, { transform:"perspective(1600px) rotateY(0deg)" } ],
+          { duration:320, easing:"cubic-bezier(.2,.8,.2,1)" }).finished; });
+      Promise.all(back).then(() => { busy = false; if (announce) toastContinuity(); });
     });
 }
 let toastT;
