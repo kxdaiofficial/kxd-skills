@@ -34,10 +34,8 @@ body.drawer-closed #stage{right:0}
 .slot-label.before{color:var(--danger)} .slot-label.after{color:var(--brand-ink)}
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .slot-label.after{color:var(--brand)} }
 .device-wrap{position:relative}
-.device{position:absolute;left:0;top:0;transform-origin:0 0;background:#0B0C0E;border-radius:46px;padding:12px;box-shadow:0 30px 60px -20px rgba(0,0,0,.35),0 0 0 1.5px #3A3D42 inset}
-.device.inner{border-radius:40px}
-.screen{position:relative;overflow:hidden;border-radius:36px;background:#000}
-.device.inner .screen{border-radius:30px}
+.device{position:absolute;left:0;top:0;transform-origin:0 0;background:#0B0C0E;padding:12px;box-shadow:0 30px 60px -20px rgba(0,0,0,.35),0 0 0 1.5px #3A3D42 inset}
+.screen{position:relative;overflow:hidden;background:#000}
 /* physical crease, always faintly visible on the inner display */
 .crease{position:absolute;pointer-events:none;z-index:40}
 .crease.v{top:0;bottom:0;width:2px;background:linear-gradient(90deg,rgba(0,0,0,.06),rgba(255,255,255,.18),rgba(0,0,0,.06))}
@@ -48,13 +46,30 @@ body.drawer-closed #stage{right:0}
 .foldband{position:absolute;z-index:42;pointer-events:none;background:repeating-linear-gradient(45deg,rgba(229,72,77,.18) 0 6px,rgba(229,72,77,.05) 6px 12px);outline:1.5px dashed rgba(229,72,77,.8);outline-offset:-1px}
 .hit-on-fold{outline:3px solid var(--danger)!important;outline-offset:-2px;box-shadow:0 0 0 6px rgba(229,72,77,.25)!important}
 .safe{position:absolute;z-index:43;pointer-events:none;background:rgba(245,165,36,.18);outline:1.5px dashed rgba(245,165,36,.9);outline-offset:-1px}
-.sizetag{position:absolute;z-index:44;left:10px;bottom:10px;font:600 11px/1 var(--font);color:#fff;background:rgba(0,0,0,.65);padding:6px 8px;border-radius:7px;pointer-events:none;letter-spacing:.02em}
+.sizetag{position:absolute;z-index:44;left:14px;bottom:12px;font:600 11px/1 var(--font);color:#fff;background:rgba(0,0,0,.65);padding:6px 8px;border-radius:7px;pointer-events:none;letter-spacing:.02em}
+/* app surface */
+.apphost{position:absolute;overflow:hidden;background:#fff}
 /* old-SDK window on an empty display */
-.window{position:absolute;overflow:hidden;background:#fff}
+.window{background:#fff}
 .void{position:absolute;inset:0;background:#000}
 /* status rail on the outer display (right edge) */
-.rail{position:absolute;top:0;right:0;bottom:0;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;padding-top:18px;gap:6px;font:600 13px/1 var(--font);z-index:30}
-.rail .cam{width:22px;height:22px;border-radius:50%;background:#16181c;box-shadow:0 0 0 3px #222 inset;margin-bottom:8px}
+.rail{position:absolute;top:0;right:0;bottom:0;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;padding-top:28px;gap:26px;font:600 15px/1 var(--font);z-index:30}
+.rail .cam{width:37px;height:37px;border-radius:50%;background:#0d0e10;box-shadow:0 0 0 1px #2a2c30 inset}
+/* iOS 27.1 system chrome: floating status column + glass controls (measured in the simulator) */
+.chrome{position:absolute;inset:0;pointer-events:none;z-index:30}
+.chrome>*{position:absolute;pointer-events:auto}
+.chrome .cam{width:37px;height:37px;border-radius:50%;background:#000;box-shadow:0 0 0 1px rgba(255,255,255,.06) inset}
+.st-time{width:60px;text-align:center;font:600 16px/20px var(--font);color:#111;letter-spacing:-.01em}
+.st-ico{width:20px;height:20px;color:#111}
+.glass{background:rgba(255,255,255,.62);-webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6);border:1px solid rgba(255,255,255,.7);box-shadow:0 6px 20px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.08)}
+.gbtn{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:#14181F;font:600 18px/1 var(--font);cursor:pointer;padding:0}
+.capsule{border-radius:999px;display:flex;align-items:center;justify-content:center;padding:4px}
+.capsule.v{flex-direction:column}
+.ctab{border:0;background:none;color:#5B6472;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:500 10.5px/1 var(--font);border-radius:999px;padding:0}
+.capsule.v .ctab{width:53px;height:53px;margin:1.5px 0}
+.capsule.h .ctab{width:95px;height:53px}
+.ctab.on{background:rgba(0,0,0,.07);color:var(--brand)}
+.ctab svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 /* ---------- drawer ---------- */
 #drawer{position:fixed;top:0;right:0;bottom:0;width:380px;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;z-index:100;transition:transform .25s}
@@ -138,145 +153,218 @@ body.drawer-closed #toast{left:50%}
 
 <script>
 /* ================================================================
-   DEVICE (numbers: see references/duo-facts.md)
-   Apple publishes size classes but no point sizes. The point sizes,
-   fold band and outer status rail below are third-party simulator
-   readings, marked ESTIMATE. Edit here if Apple publishes figures.
+   DEVICE — numbers and where they come from: references/duo-facts.md
+   [A] Apple says it  ·  [S] measured in the iPhone Duo simulator
+   (Xcode 27.3 beta 2, Apple's own apps)  ·  [E] estimate
    ================================================================ */
 const DUO = {
-  outer: { w: 466, h: 678, rail: 84 },          // ESTIMATE (foldhunt / heynavid simulator readings)
-  inner: { w: 951, h: 669 },                    // ESTIMATE, held open like a book (portrait = 669 x 951)
-  foldBand: 40,                                 // ESTIMATE ("40-point region", simulator)
-  legacyOuterWindow: 386,                       // ESTIMATE (iOS 27.0 SDK probe, third-party)
-  legacyPhone: { w: 393, h: 852 },              // a standard iPhone canvas the old app was drawn for
+  outer: { w: 466, h: 678, radius: [8, 59, 59, 8] },   // [S] points; corners left 8 / right 59
+  inner: { w: 951, h: 669, radius: 55 },               // [S] open = landscape 951×669, portrait 669×951
+  column: 84,            // [S] safe-area inset on the status-column side (right edge)
+  colCenter: 48,         // [S] glass buttons Ø48, centre 48 from the edge
+  margin: { outer: 20, innerLandscape: 56, innerPortrait: 62 },   // [S] content margin Apple's apps add inside the inset
+  statusRowY: 48,        // [S] portrait inner: status shares the top row, centred at y48
+  capsule: { h: 61, tab: 95, pill: 53, bottom: 21, sideBottom: 24 }, // [S] tab capsule
+  foldBand: 40,          // [E] keep-out width while FOLDED; [A/research] ReservedRegion .division is 0 wide when flat
+  legacyOuterWindow: 386,// [E] third-party probe of an iOS 27.0 SDK app on the outer display
+  legacyPhone: { w: 393, h: 852 },   // the iPhone canvas the old app was drawn for
 };
 const POSES = {
-  closed:   { label:"ปิด",     sub:"จอนอก",            display:"outer" },
-  open:     { label:"กาง",     sub:"เปิดแบบหนังสือ",     display:"inner", axis:"v" },
-  book:     { label:"พับครึ่ง", sub:"ถือแบบอ่านหนังสือ",  display:"inner", axis:"v", fold:true },
-  tabletop: { label:"ตั้งโต๊ะ", sub:"พับแล้ววางตั้ง",     display:"inner", axis:"h", fold:true },
+  closed:   { label:"ปิด",     sub:"จอนอก",           display:"outer" },
+  open:     { label:"กาง",     sub:"กางเรียบ แนวนอน",   display:"inner", axis:"v", folded:false },
+  book:     { label:"พับครึ่ง", sub:"ถือแบบหนังสือ",     display:"inner", axis:"v", folded:true },
+  tabletop: { label:"ตั้งโต๊ะ", sub:"แนวตั้ง พับวางบนโต๊ะ", display:"inner", axis:"h", folded:true },
 };
 
 function screenFor(pose){
   const p = POSES[pose];
-  if (p.display === "outer") return { w:DUO.outer.w, h:DUO.outer.h, display:"outer", axis:null };
+  if (p.display === "outer") return { w:DUO.outer.w, h:DUO.outer.h, display:"outer", orient:"outer", axis:null, folded:false };
   const portrait = p.axis === "h";
   const w = portrait ? DUO.inner.h : DUO.inner.w, h = portrait ? DUO.inner.w : DUO.inner.h;
-  const band = p.axis === "v"
-    ? { x:(w-DUO.foldBand)/2, y:0, w:DUO.foldBand, h }
-    : { x:0, y:(h-DUO.foldBand)/2, w, h:DUO.foldBand };
-  return { w, h, display:"inner", axis:p.axis, band };
+  const fold = p.axis === "v" ? { x:w/2, y:0, w:0, h } : { x:0, y:h/2, w, h:0 };
+  const bw = p.folded ? DUO.foldBand : 0;
+  const band = p.axis === "v" ? { x:w/2 - bw/2, y:0, w:bw, h } : { x:0, y:h/2 - bw/2, w, h:bw };
+  return { w, h, display:"inner", orient: portrait ? "portrait" : "landscape", axis:p.axis, folded:!!p.folded, fold, band };
 }
-// Apple (Tech Talk 111461): outer = compact width (regular height in portrait); inner = regular x regular.
-function sizeClass(display){ return display === "outer" ? { h:"compact", v:"regular" } : { h:"regular", v:"regular" }; }
+// [A] Tech Talk 111461: outer = compact width (regular height in portrait); inner = regular × regular.
+const sizeClass = d => d === "outer" ? { h:"compact", v:"regular" } : { h:"regular", v:"regular" };
+// Where the system puts its chrome (iOS 27.1 SDK, Apple's own apps) [S]
+function chromeFor(sc){
+  if (sc.orient === "portrait") return { side:"top", safe:{ top:96, right:0, bottom:DUO.capsule.h + DUO.capsule.bottom + 14, left:0 }, margin:DUO.margin.innerPortrait };
+  return { side:"right", safe:{ top:0, right:DUO.column, bottom:0, left:0 }, margin: sc.display === "outer" ? DUO.margin.outer : DUO.margin.innerLandscape };
+}
 
 /* ---------------- harness state ---------------- */
 const UI = { pose:"closed", mode:"adapted", before:"legacy", sbs:false, ovFold:true, ovSafe:false, ovSize:true };
 let S = null;              // app state (owned by APP, survives every fold)
 const scrolls = {};        // scroll positions keyed by data-scroll
-
 function setState(patch){ Object.assign(S, patch); render(); }
+
+const ICONS = {
+  wifi:'<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1.2" fill="currentColor"/>',
+};
+const svg = d => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+
+/* System chrome for an iOS 27.1 SDK app: status floats in a column (no black bar), app runs full-bleed under it */
+function drawChrome(scr, sc, ctx){
+  const ch = chromeFor(sc), tabs = APP.tabs ? APP.tabs(ctx) : null, buttons = APP.toolbar ? APP.toolbar(ctx) : [];
+  const layer = document.createElement("div"); layer.className = "chrome";
+  if (ch.side === "right"){
+    const cx = sc.w - DUO.colCenter, outer = sc.display === "outer";
+    const yTime = outer ? 93 : 39, yWifi = outer ? 130 : 76, yBtn = outer ? 198 : 147;   // [S]
+    let h = "";
+    if (outer) h += `<div class="cam" style="left:${cx-18.5}px;top:${47-18.5}px"></div>`;  // Dynamic Island: outer only [S]
+    h += `<div class="st-time" style="left:${cx-30}px;top:${yTime-10}px">9:41</div>`;
+    h += `<div class="st-ico" style="left:${cx-10}px;top:${yWifi-10}px">${svg(ICONS.wifi)}</div>`;
+    buttons.forEach((b,i) => h += `<button class="glass gbtn" data-tap data-act="${b.act}" style="left:${cx-24}px;top:${yBtn-24+i*60}px" aria-label="${b.label||""}">${b.html}</button>`);
+    if (tabs && tabs.items.length){
+      const n = tabs.items.length, ih = 56, hh = n*ih + 10;
+      h += `<div class="glass capsule v" style="left:${cx-30.5}px;top:${sc.h - DUO.capsule.sideBottom - hh}px;width:61px;height:${hh}px">` +
+        tabs.items.map(t => `<button data-tap data-act="${t.act}" class="ctab ${t.on?"on":""}" aria-label="${t.label}">${t.icon}</button>`).join("") + `</div>`;
+    }
+    layer.innerHTML = h;
+  } else {
+    const y = DUO.statusRowY;
+    let h = `<div class="st-time" style="left:${570-30}px;top:${y-10}px">9:41</div><div class="st-ico" style="left:${612}px;top:${y-10}px">${svg(ICONS.wifi)}</div>`;
+    buttons.forEach((b,i) => h += `<button class="glass gbtn" data-tap data-act="${b.act}" style="left:${520-24-i*60}px;top:${y-24}px" aria-label="${b.label||""}">${b.html}</button>`);
+    if (tabs && tabs.items.length){
+      const n = tabs.items.length, w = n*DUO.capsule.tab + 8;
+      h += `<div class="glass capsule h" style="left:${(sc.w-w)/2}px;top:${sc.h - DUO.capsule.bottom - DUO.capsule.h}px;width:${w}px;height:${DUO.capsule.h}px">` +
+        tabs.items.map(t => `<button data-tap data-act="${t.act}" class="ctab ${t.on?"on":""}">${t.icon}<span>${t.label}</span></button>`).join("") + `</div>`;
+    }
+    layer.innerHTML = h;
+  }
+  scr.appendChild(layer);
+}
 
 /* ---------------- render one device ---------------- */
 function buildDevice(mode){
-  const sc = screenFor(UI.pose), cls = sizeClass(sc.display);
+  const sc = screenFor(UI.pose), cls = sizeClass(sc.display), ch = chromeFor(sc);
   const wrap = document.createElement("div"); wrap.className = "device-wrap";
   const dev = document.createElement("div"); dev.className = "device " + sc.display;
   const scr = document.createElement("div"); scr.className = "screen";
-  scr.style.width = sc.w + "px"; scr.style.height = sc.h + "px";
+  const r = sc.display === "outer" ? DUO.outer.radius : Array(4).fill(DUO.inner.radius);
+  scr.style.cssText = `width:${sc.w}px;height:${sc.h}px;border-radius:${r.map(x=>x+"px").join(" ")}`;
+  dev.style.borderRadius = r.map(x => (x+12)+"px").join(" ");
   dev.appendChild(scr); wrap.appendChild(dev);
-
-  const railW = sc.display === "outer" ? DUO.outer.rail : 0;
-  const base = { pose:UI.pose, display:sc.display, sizeClass:cls, axis:sc.axis, band:sc.band || null, state:S, set:setState };
+  const base = { pose:UI.pose, display:sc.display, orient:sc.orient, sizeClass:cls, axis:sc.axis, folded:sc.folded, fold:sc.fold||null,
+                 band:sc.band||null, state:S, set:setState };
   let safe = null;
+  const host = (x, y, w, h) => { const el = document.createElement("div"); el.className = "apphost";
+    el.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`; scr.appendChild(el); return el; };
 
   if (mode === "before" && UI.before === "legacy"){
-    // Apple: iOS 26 SDK apps sit centred on the open display with empty space around;
-    // closed, the content sits left of the status bar and camera.
+    // [A] iOS 26 SDK: centred on the open display with empty space around; closed = left of the status bar and camera.
     scr.appendChild(Object.assign(document.createElement("div"), { className:"void" }));
-    const win = document.createElement("div"); win.className = "window";
     let ww, wh, x, y, k;
     if (sc.display === "outer"){ ww = DUO.legacyOuterWindow; wh = sc.h; x = 0; y = 0; k = 1; }
-    else { k = Math.min(sc.h / DUO.legacyPhone.h, 1); ww = DUO.legacyPhone.w; wh = DUO.legacyPhone.h; x = (sc.w - ww*k)/2; y = (sc.h - wh*k)/2; }
-    Object.assign(win.style, { left:x+"px", top:y+"px", width:ww+"px", height:wh+"px", transform:`scale(${k})`, transformOrigin:"0 0" });
+    else { k = Math.min(sc.h / DUO.legacyPhone.h, sc.w / DUO.legacyPhone.w, 1); ww = DUO.legacyPhone.w; wh = DUO.legacyPhone.h; x = (sc.w - ww*k)/2; y = (sc.h - wh*k)/2; }
+    const win = host(x, y, ww, wh); win.classList.add("window");
+    win.style.transform = `scale(${k})`; win.style.transformOrigin = "0 0"; win.style.borderRadius = sc.display === "outer" ? "0" : "28px";
     win.innerHTML = APP.phone({ ...base, w:ww, h:wh, legacy:true });
-    scr.appendChild(win);
+    if (sc.display === "outer") drawRail(scr, sc);
   } else if (mode === "before"){
-    // iOS 27 SDK, nobody redesigned: the phone layout simply stretches to the window.
-    const host = document.createElement("div"); host.style.cssText = `position:absolute;left:0;top:0;width:${sc.w-railW}px;height:${sc.h}px;overflow:hidden;background:#fff`;
-    host.innerHTML = APP.phone({ ...base, w:sc.w-railW, h:sc.h });
-    scr.appendChild(host);
-    if (railW) safe = { x:sc.w-railW, y:0, w:railW, h:sc.h };
+    // [A] iOS 27 SDK: fills most of the display but still avoids the status bar on the right edge; layout not redesigned.
+    const rail = ch.side === "right" ? DUO.column : 0;
+    const el = host(0, 0, sc.w - rail, sc.h);
+    el.innerHTML = APP.phone({ ...base, w:sc.w - rail, h:sc.h });
+    if (rail){ drawRail(scr, sc); safe = { x:sc.w - rail, y:0, w:rail, h:sc.h }; }
   } else {
-    const host = document.createElement("div"); host.style.cssText = `position:absolute;left:0;top:0;width:${sc.w-railW}px;height:${sc.h}px;overflow:hidden;background:#fff`;
-    host.innerHTML = APP.adapted({ ...base, w:sc.w-railW, h:sc.h });
-    scr.appendChild(host);
-    if (railW) safe = { x:sc.w-railW, y:0, w:railW, h:sc.h };
+    // [A] iOS 27.1 SDK: full display; [S] status floats in a column, the app runs underneath it.
+    const el = host(0, 0, sc.w, sc.h);
+    const ctx = { ...base, w:sc.w, h:sc.h, safe:ch.safe, margin:ch.margin, chromeSide:ch.side };
+    el.innerHTML = APP.adapted(ctx);
+    drawChrome(scr, sc, ctx);
+    const s = ch.safe;
+    safe = ch.side === "right" ? { x:sc.w - s.right, y:0, w:s.right, h:sc.h } : { x:0, y:0, w:sc.w, h:s.top, b:{ x:0, y:sc.h - s.bottom, w:sc.w, h:s.bottom } };
   }
 
-  if (railW){
-    const rail = document.createElement("div"); rail.className = "rail"; rail.style.width = railW + "px";
-    rail.innerHTML = `<div class="cam"></div><div>9:41</div>` + (mode === "adapted" && APP.railTabs ? APP.railTabs(base) : "");
-    scr.appendChild(rail);
-  }
   if (sc.display === "inner"){
     const c = document.createElement("div"); c.className = "crease " + sc.axis;
     if (sc.axis === "v") c.style.left = (sc.w/2 - 1) + "px"; else c.style.top = (sc.h/2 - 1) + "px";
     scr.appendChild(c);
-    if (POSES[UI.pose].fold){
-      const sh = document.createElement("div"); sh.className = "shade"; sh.style.inset = "0";
+    if (sc.folded){
+      const sh = document.createElement("div"); sh.className = "shade";
       sh.style.background = sc.axis === "v"
         ? "linear-gradient(90deg,rgba(0,0,0,.10),rgba(0,0,0,0) 30%,rgba(0,0,0,.14) 49.5%,rgba(255,255,255,.08) 50.5%,rgba(0,0,0,0) 70%,rgba(0,0,0,.05))"
         : "linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.10) 49.5%,rgba(255,255,255,.10) 50.5%,rgba(0,0,0,.04))";
       scr.appendChild(sh);
     }
   }
-  if (UI.ovFold && sc.band){
+  if (UI.ovFold && sc.band && sc.folded){
     const b = document.createElement("div"); b.className = "foldband";
     Object.assign(b.style, { left:sc.band.x+"px", top:sc.band.y+"px", width:sc.band.w+"px", height:sc.band.h+"px" });
     scr.appendChild(b);
   }
   if (UI.ovSafe && safe){
-    const s = document.createElement("div"); s.className = "safe";
-    Object.assign(s.style, { left:safe.x+"px", top:safe.y+"px", width:safe.w+"px", height:safe.h+"px" });
-    scr.appendChild(s);
+    [safe, safe.b].filter(Boolean).forEach(z => { const s = document.createElement("div"); s.className = "safe";
+      Object.assign(s.style, { left:z.x+"px", top:z.y+"px", width:z.w+"px", height:z.h+"px" }); scr.appendChild(s); });
   }
   if (UI.ovSize){
     const t = document.createElement("div"); t.className = "sizetag";
-    t.textContent = `${sc.w}×${sc.h} pt · W ${cls.h} · H ${cls.v}`;
+    t.textContent = `${sc.w}×${sc.h} pt · W ${cls.h} · H ${cls.v}` + (sc.display === "inner" && !sc.folded ? " · กางเรียบ: ไม่มีโซนกันรอยพับ" : "");
     scr.appendChild(t);
   }
   return { wrap, dev, scr, sc, mode };
+}
+// iOS 27.0 SDK and older keep a black bar where the status lives [A]
+function drawRail(scr, sc){
+  const rail = document.createElement("div"); rail.className = "rail"; rail.style.width = DUO.column + "px";
+  rail.innerHTML = (sc.display === "outer" ? `<div class="cam"></div>` : "") + `<div>9:41</div>`;
+  scr.appendChild(rail);
+}
+
+/* Tabletop: normal layout, only rows that cross the fold move below it (rows inside a list that really scrolls may pass over) */
+function shiftRowsOffFold(d){
+  if (d.mode !== "adapted" || !d.sc.folded || d.sc.axis !== "h") return;
+  const scrRect = d.scr.getBoundingClientRect(), k = scrRect.width / d.sc.w, b = d.sc.band;
+  d.scr.querySelectorAll("[data-row]").forEach(el => {
+    const box = el.closest("[data-scroll]"); if (box && box.scrollHeight > box.clientHeight + 1) return;
+    const r = el.getBoundingClientRect(), y = (r.top - scrRect.top)/k, h = r.height/k;
+    if (y < b.y + b.h && y + h > b.y) el.style.marginTop = `calc(${getComputedStyle(el).marginTop} + ${b.y + b.h - y + 8}px)`;
+  });
 }
 
 /* ---------------- audit: what the drawer reports ---------------- */
 function audit(d){
   const out = [];
   const scrRect = d.scr.getBoundingClientRect(), k = scrRect.width / d.sc.w;
-  const taps = [...d.scr.querySelectorAll("[data-tap]")];
-  let onFold = 0;
-  if (d.sc.band){
-    const b = d.sc.band;
+  const rel = el => { const r = el.getBoundingClientRect(); return { x:(r.left-scrRect.left)/k, y:(r.top-scrRect.top)/k, w:r.width/k, h:r.height/k }; };
+  const hit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  const taps = [...d.scr.querySelectorAll("[data-tap]")].filter(el => el.getBoundingClientRect().width);
+  if (d.sc.display === "inner" && d.sc.folded){
+    let onFold = 0;
     taps.forEach(el => {
-      const r = el.getBoundingClientRect(); if (!r.width || !r.height) return;
-      const x = (r.left - scrRect.left)/k, y = (r.top - scrRect.top)/k, w = r.width/k, h = r.height/k;
-      if (x < b.x + b.w && x + w > b.x && y < b.y + b.h && y + h > b.y){ onFold++; if (UI.ovFold) el.classList.add("hit-on-fold"); }
+      const box = el.closest("[data-scroll]");
+      if (box && box.scrollHeight > box.clientHeight + 1) return;   // scrolling content may cross the fold [A]
+      if (hit(rel(el), d.sc.band)){ onFold++; if (UI.ovFold) el.classList.add("hit-on-fold"); }
     });
-    out.push(onFold ? [ "bad", `ปุ่ม/ช่องกด ${onFold} จุดทับรอยพับ` ] : [ "ok", "ไม่มีปุ่มทับรอยพับ" ]);
+    out.push(onFold ? [ "bad", `ปุ่ม/ช่องกด ${onFold} จุดทับรอยพับ (ที่ไม่ได้อยู่ในส่วนที่เลื่อนได้)` ] : [ "ok", "ไม่มีปุ่มทับรอยพับ" ]);
+  } else if (d.sc.display === "inner"){
+    // flat: no keep-out, but a control cut by the crease still reads badly
+    let cut = 0; taps.forEach(el => { const r = rel(el); if (d.sc.axis === "v" && r.x < d.sc.w/2 && r.x + r.w > d.sc.w/2 && r.w < d.sc.w*0.6) cut++; });
+    if (cut) out.push([ "mid", `ปุ่ม ${cut} จุดคร่อมเส้นพับ (กางเรียบไม่ผิดกฎ แต่พอพับครึ่งจะโดน)` ]);
+  }
+  if (d.mode === "adapted"){
+    // custom controls under the status column / capsule
+    const chrome = [...d.scr.querySelectorAll(".chrome .glass, .chrome .st-time, .chrome .cam")].map(rel);
+    let under = 0;
+    d.scr.querySelectorAll(".apphost [data-tap]").forEach(el => {
+      const box = el.closest("[data-scroll]"); if (box && box.scrollHeight > box.clientHeight + 1) return;   // content may scroll under glass bars
+      const r = rel(el); if (chrome.some(c => hit(r, c))){ under++; el.classList.add("hit-on-fold"); } });
+    out.push(under ? [ "bad", `ปุ่มของแอป ${under} จุดโดน status / ปุ่มระบบบัง` ] : [ "ok", "ไม่มีปุ่มโดน status หรือปุ่มระบบบัง" ]);
   }
   if (d.mode === "before" && UI.before === "legacy"){
     const win = d.scr.querySelector(".window").getBoundingClientRect();
-    const used = (win.width * win.height) / (scrRect.width * scrRect.height);
-    out.push([ "bad", `ใช้จอแค่ ${Math.round(used*100)}% ที่เหลือเป็นขอบดำ` ]);
+    out.push([ "bad", `ใช้จอแค่ ${Math.round((win.width*win.height)/(scrRect.width*scrRect.height)*100)}% ที่เหลือเป็นขอบดำ` ]);
   }
-  // longest line of body text (Apple states no max width; ~70 chars is a common readability guide)
+  if (d.mode === "before" && UI.before === "stretched" && d.sc.orient !== "portrait") out.push([ "mid", "มีแถบดำด้านขวาตรง status (SDK 27.0)" ]);
   let longest = 0;
   d.scr.querySelectorAll("[data-text]").forEach(el => { longest = Math.max(longest, el.getBoundingClientRect().width / k); });
   if (longest) out.push(longest > 620 ? [ "mid", `บรรทัดข้อความยาว ${Math.round(longest)} pt อ่านยาก (แนวทาง KXD ≤ 620)` ] : [ "ok", `บรรทัดข้อความยาวสุด ${Math.round(longest)} pt` ]);
-  // a photo wider than ~600 pt AND taller than half the screen = the phone ratio was simply scaled up (KXD heuristic)
   let bigMedia = 0;
   d.scr.querySelectorAll("[data-media]").forEach(el => { const r = el.getBoundingClientRect(); if (r.width/k > 600 && r.height/k > d.sc.h/2) bigMedia++; });
-  if (bigMedia) out.push([ "mid", `รูป ${bigMedia} รูปยืดเต็มกว้าง โดนครอปหรือใหญ่เกิน` ]);
+  if (bigMedia) out.push([ "mid", `รูป ${bigMedia} รูปยืดตามสัดส่วนจอเล็ก ใหญ่เกินครึ่งจอ` ]);
   return out;
 }
 
@@ -302,13 +390,12 @@ function render(){
     }
     slot.appendChild(d.wrap); stage.appendChild(slot);
   });
-  // restore scroll, then remember it
+  devs.forEach(shiftRowsOffFold);
   stage.querySelectorAll("[data-scroll]").forEach(el => {
     const key = el.dataset.scroll; if (scrolls[key] != null) el.scrollTop = scrolls[key];
     el.addEventListener("scroll", () => { scrolls[key] = el.scrollTop; drawState(); }, { passive:true });
   });
-  const f = audit(devs[devs.length - (UI.sbs ? 2 : 1)]);   // findings for the Before phone when side by side
-  const shown = UI.sbs ? [ ["", "Before"], ...f, ["", "Adapted"], ...audit(devs[1]) ] : f;
+  const shown = UI.sbs ? [ ["", "Before"], ...audit(devs[0]), ["", "Adapted"], ...audit(devs[1]) ] : audit(devs[0]);
   document.getElementById("findings").innerHTML = shown.map(([c,t]) => c === "" ? `<div class="gl" style="margin:6px 0 0">${t}</div>`
     : `<div class="fi"><span class="dot ${c==="bad"?"bad":c==="mid"?"mid":""}"></span><span>${t}</span></div>`).join("");
   drawControls(); drawState();
@@ -379,7 +466,7 @@ window.addEventListener("keydown", e => {
   if (e.key === "b"){ UI.mode = "before"; render(); } if (e.key === "a"){ UI.mode = "adapted"; render(); }
   if (e.key === "s"){ UI.sbs = !UI.sbs; document.getElementById("sbs").checked = UI.sbs; render(); }
 });
-// URL params for recording: ?pose=open&mode=before&before=stretched&sbs=1
+// URL params for recording: ?pose=open&mode=before&before=stretched&sbs=1&drawer=0
 (() => { const q = new URLSearchParams(location.search);
   if (POSES[q.get("pose")]) UI.pose = q.get("pose");
   if ([ "before", "adapted" ].includes(q.get("mode"))) UI.mode = q.get("mode");
@@ -395,15 +482,25 @@ window.addEventListener("keydown", e => {
    Contract:
      APP.name                 shown in the drawer header
      APP.initialState()       the state that must survive folding
-     APP.phone(ctx)           the ORIGINAL screen, faithful to the input, fluid width
-     APP.adapted(ctx)         the NEW layout; branch on ctx.sizeClass / ctx.pose / ctx.band
-     APP.railTabs(ctx)        optional: tab icons stacked in the outer status rail (iOS 27.1 SDK)
+     APP.phone(ctx)           the ORIGINAL screen, faithful to the input, fluid width (Before)
+     APP.adapted(ctx)         the NEW layout, full-bleed under the system chrome (iOS 27.1 SDK)
+     APP.tabs(ctx)            optional { items:[{label, icon(svg html), act, on}] } → the system draws the glass
+                              tab capsule (vertical in the status column, horizontal at the bottom in portrait)
+     APP.toolbar(ctx)         optional [{html, act, label}] → nav-bar buttons the system moves into the column
+                              (back, avatar, bell…); in portrait they sit in the status row
      APP.actions              { name(state, arg) => patch }, wired by data-act="name:arg"
      APP.describeState(S)     optional: readable state for the drawer
      APP.continuityNote(S)    optional: toast text after a fold
-   ctx = { w, h, pose, display, sizeClass:{h,v}, axis, band:{x,y,w,h}|null, state, legacy }
+   ctx = { w, h, pose, display:"outer"|"inner", orient:"outer"|"landscape"|"portrait", sizeClass:{h,v},
+           axis:"v"|"h"|null, folded, fold:{x,y,w,h}, band:{x,y,w,h} (keep-out, 0 wide when flat),
+           safe:{top,right,bottom,left}, margin, chromeSide:"right"|"top", state, legacy }
+   Layout rules (from the simulator, see references/adapt-rules.md):
+     - content keeps out of ctx.safe, then adds ctx.margin (20 outer / 56 inner landscape / 62 portrait)
+     - backgrounds and hero images may run full-bleed under the status column
+     - components keep their phone size; a wide screen shows more or centres a column, it does not stretch cards
    Mark-up hooks the audit reads:
      data-tap    anything a finger presses (buttons, fields, rows, tabs)
+     data-row    a row that may be moved below the fold in tabletop (non-scrolling layouts)
      data-text   a paragraph / body text block (line-length check)
      data-media  a photo / hero image (stretch/crop check)
      data-scroll="key"  a scroll container whose position must survive a fold
@@ -417,7 +514,7 @@ const APP = {
   actions: { tap: (s) => ({ taps: s.taps + 1 }) },
 };
 document.getElementById("appTitle").textContent = APP.name + " · iPhone Duo";
-document.getElementById("sourceNote").innerHTML = "ขนาดจอ (pt), โซนรอยพับ 40 pt และแถบ status ด้านขวาของจอนอก เป็น<b>ค่าประมาณ</b>จาก simulator (แหล่งนอก Apple) · size class และพฤติกรรมแอป SDK เก่ามาจาก Apple · ตัวเครื่องวาดเอง ไม่ใช่รูปจาก Apple";
+document.getElementById("sourceNote").innerHTML = "ขนาดจอ มุมจอ ตำแหน่ง status / ปุ่ม / tab capsule วัดจาก iPhone Duo simulator (Xcode 27.3 beta 2) · โซนกันรอยพับตอนพับ 40 pt เป็น<b>ค่าประมาณ</b> (Apple ไม่ได้ระบุ) · size class และพฤติกรรมแอป SDK เก่ามาจาก Apple · ตัวเครื่องวาดเอง ไม่ใช่รูปจาก Apple";
 S = APP.initialState();
 render();
 </script>
