@@ -80,9 +80,13 @@ body.drawer-closed #drawer{transform:translateX(100%)}
 .db{flex:1;overflow:auto;padding:6px 20px 20px}
 .grp{padding:14px 0;border-bottom:1px solid var(--line)} .grp:last-child{border-bottom:0}
 .gl{font:600 11.5px/1 var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);margin-bottom:10px}
-.seg{display:grid;gap:6px} .seg.c2{grid-template-columns:1fr 1fr} .seg.c4{grid-template-columns:1fr 1fr}
+.seg{display:grid;gap:6px} .seg.c2{grid-template-columns:1fr 1fr} .seg.c4{grid-template-columns:repeat(3,1fr) 1.15fr}
 .seg button{min-width:0;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;padding:9px 8px;font:500 13px/1.25 var(--font);cursor:pointer;text-align:center}
 .seg button small{display:block;color:var(--ink-2);font-size:11px;margin-top:2px}
+.seg button svg{display:block;margin:0 auto 2px}
+.seg.c4 button:last-child{border-style:dashed}
+.posenow{margin-top:8px;font:500 12.5px/1.3 var(--font);color:var(--ink-2)}
+.hinge{position:absolute;background:#4a4d52;border-radius:1px}
 .seg button[aria-pressed="true"]{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand) inset;font-weight:600}
 .seg button:disabled{opacity:.4;cursor:not-allowed}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0;font:500 13px/1.35 var(--font)}
@@ -117,6 +121,7 @@ body.drawer-closed #toast{left:50%}
     <div class="grp">
       <div class="gl">ท่าเครื่อง</div>
       <div class="seg c4" id="poseSeg"></div>
+      <div class="posenow">ตอนนี้: <b id="poseNow"></b></div>
       <button class="btn" id="foldBtn" style="margin-top:10px">▶ กางเครื่อง</button>
     </div>
     <div class="grp">
@@ -169,33 +174,45 @@ const DUO = {
   legacyOuterWindow: 386,// [E] third-party probe of an iOS 27.0 SDK app on the outer display
   legacyPhone: { w: 393, h: 852 },   // the iPhone canvas the old app was drawn for
 };
+// Same controls as the simulator's toolbar: closed / half-open / open, plus a separate rotate button
 const POSES = {
-  closed:   { label:"ปิด",     sub:"จอนอก",           display:"outer" },
-  open:     { label:"กาง",     sub:"กางเรียบ แนวนอน",   display:"inner", axis:"v", folded:false },
-  book:     { label:"พับครึ่ง", sub:"ถือแบบหนังสือ",     display:"inner", axis:"v", folded:true },
-  tabletop: { label:"ตั้งโต๊ะ", sub:"แนวตั้ง พับวางบนโต๊ะ", display:"inner", axis:"h", folded:true },
+  closed: { label:"ปิด",     display:"outer" },
+  half:   { label:"พับครึ่ง", display:"inner", folded:true },
+  open:   { label:"กาง",     display:"inner", folded:false },
 };
+// what each pose is called once rotation is known
+function poseName(pose, rot){
+  if (pose === "closed") return rot ? "ปิด · แนวนอน" : "ปิด";
+  if (pose === "half") return rot ? "ตั้งโต๊ะ (tabletop)" : "พับครึ่งแบบหนังสือ";
+  return rot ? "กาง · แนวตั้ง" : "กาง";
+}
 
-function screenFor(pose){
+function screenFor(pose, rot){
   const p = POSES[pose];
-  if (p.display === "outer") return { w:DUO.outer.w, h:DUO.outer.h, display:"outer", orient:"outer", axis:null, folded:false };
-  const portrait = p.axis === "h";
+  if (p.display === "outer") return rot
+    ? { w:DUO.outer.h, h:DUO.outer.w, display:"outer", orient:"outerLandscape", axis:null, folded:false }  // [E] not measured yet
+    : { w:DUO.outer.w, h:DUO.outer.h, display:"outer", orient:"outer", axis:null, folded:false };
+  // inner: unrotated = landscape (book, fold runs top to bottom); rotated = portrait (fold runs across)
+  const portrait = !!rot, axis = portrait ? "h" : "v";
   const w = portrait ? DUO.inner.h : DUO.inner.w, h = portrait ? DUO.inner.w : DUO.inner.h;
-  const fold = p.axis === "v" ? { x:w/2, y:0, w:0, h } : { x:0, y:h/2, w, h:0 };
+  const fold = axis === "v" ? { x:w/2, y:0, w:0, h } : { x:0, y:h/2, w, h:0 };
   const bw = p.folded ? DUO.foldBand : 0;
-  const band = p.axis === "v" ? { x:w/2 - bw/2, y:0, w:bw, h } : { x:0, y:h/2 - bw/2, w, h:bw };
-  return { w, h, display:"inner", orient: portrait ? "portrait" : "landscape", axis:p.axis, folded:!!p.folded, fold, band };
+  const band = axis === "v" ? { x:w/2 - bw/2, y:0, w:bw, h } : { x:0, y:h/2 - bw/2, w, h:bw };
+  return { w, h, display:"inner", orient: portrait ? "portrait" : "landscape", axis, folded:!!p.folded, fold, band };
 }
 // [A] Tech Talk 111461: outer = compact width (regular height in portrait); inner = regular × regular.
-const sizeClass = d => d === "outer" ? { h:"compact", v:"regular" } : { h:"regular", v:"regular" };
+// outer landscape = compact × compact [A]
+const sizeClass = sc => sc.display === "outer" ? { h:"compact", v: sc.orient === "outerLandscape" ? "compact" : "regular" } : { h:"regular", v:"regular" };
 // Where the system puts its chrome (iOS 27.1 SDK, Apple's own apps) [S]
 function chromeFor(sc){
   if (sc.orient === "portrait") return { side:"top", safe:{ top:96, right:0, bottom:DUO.capsule.h + DUO.capsule.bottom + 14, left:0 }, margin:DUO.margin.innerPortrait };
+  // [E] outer screen turned sideways: not measured; assumed to behave like the inner portrait (status shares the top row)
+  if (sc.orient === "outerLandscape") return { side:"top", safe:{ top:84, right:0, bottom:DUO.capsule.h + DUO.capsule.bottom + 10, left:0 }, margin:DUO.margin.outer };
   return { side:"right", safe:{ top:0, right:DUO.column, bottom:0, left:0 }, margin: sc.display === "outer" ? DUO.margin.outer : DUO.margin.innerLandscape };
 }
 
 /* ---------------- harness state ---------------- */
-const UI = { pose:"closed", mode:"adapted", before:"legacy", sbs:false, ovFold:true, ovSafe:false, ovSize:true };
+const UI = { pose:"closed", rot:0, mode:"adapted", before:"legacy", sbs:false, ovFold:true, ovSafe:false, ovSize:true };
 let S = null;              // app state (owned by APP, survives every fold)
 const scrolls = {};        // scroll positions keyed by data-scroll
 function setState(patch){ Object.assign(S, patch); render(); }
@@ -224,9 +241,12 @@ function drawChrome(scr, sc, ctx){
     }
     layer.innerHTML = h;
   } else {
-    const y = DUO.statusRowY;
-    let h = `<div class="st-time" style="left:${570-30}px;top:${y-10}px">9:41</div><div class="st-ico" style="left:${612}px;top:${y-10}px">${svg(ICONS.wifi)}</div>`;
-    buttons.forEach((b,i) => h += `<button class="glass gbtn" data-tap data-act="${b.act}" style="left:${520-24-i*60}px;top:${y-24}px" aria-label="${b.label||""}">${b.html}</button>`);
+    const y = sc.orient === "outerLandscape" ? 42 : DUO.statusRowY, tx = sc.w - 99;   // [S] inner portrait: time at x570 of 669
+    let h = "";
+    if (sc.display === "outer") h += `<div class="cam" style="left:${sc.w-47-18.5}px;top:${y-18.5}px"></div>`;
+    const tX = sc.display === "outer" ? tx - 40 : tx;
+    h += `<div class="st-time" style="left:${tX-30}px;top:${y-10}px">9:41</div><div class="st-ico" style="left:${tX+22}px;top:${y-10}px">${svg(ICONS.wifi)}</div>`;
+    buttons.forEach((b,i) => h += `<button class="glass gbtn" data-tap data-act="${b.act}" style="left:${tX-50-24-i*60}px;top:${y-24}px" aria-label="${b.label||""}">${b.html}</button>`);
     if (tabs && tabs.items.length){
       const n = tabs.items.length, w = n*DUO.capsule.tab + 8;
       h += `<div class="glass capsule h" style="left:${(sc.w-w)/2}px;top:${sc.h - DUO.capsule.bottom - DUO.capsule.h}px;width:${w}px;height:${DUO.capsule.h}px">` +
@@ -239,7 +259,7 @@ function drawChrome(scr, sc, ctx){
 
 /* ---------------- render one device ---------------- */
 function buildDevice(mode){
-  const sc = screenFor(UI.pose), cls = sizeClass(sc.display), ch = chromeFor(sc);
+  const sc = screenFor(UI.pose, UI.rot), cls = sizeClass(sc), ch = chromeFor(sc);
   const wrap = document.createElement("div"); wrap.className = "device-wrap";
   const dev = document.createElement("div"); dev.className = "device " + sc.display;
   const scr = document.createElement("div"); scr.className = "screen";
@@ -247,7 +267,12 @@ function buildDevice(mode){
   scr.style.cssText = `width:${sc.w}px;height:${sc.h}px;border-radius:${r.map(x=>x+"px").join(" ")}`;
   dev.style.borderRadius = r.map(x => (x+12)+"px").join(" ");
   dev.appendChild(scr); wrap.appendChild(dev);
-  const base = { pose:UI.pose, display:sc.display, orient:sc.orient, sizeClass:cls, axis:sc.axis, folded:sc.folded, fold:sc.fold||null,
+  if (sc.display === "inner"){   // hinge marks on the frame, like the simulator
+    const pos = sc.axis === "v" ? [ `left:${sc.w/2+12-1}px;top:0;width:2px;height:8px`, `left:${sc.w/2+12-1}px;bottom:0;width:2px;height:8px` ]
+                                : [ `top:${sc.h/2+12-1}px;left:0;height:2px;width:8px`, `top:${sc.h/2+12-1}px;right:0;height:2px;width:8px` ];
+    pos.forEach(p => { const m = document.createElement("div"); m.className = "hinge"; m.style.cssText = p; dev.appendChild(m); });
+  }
+  const base = { pose:UI.pose, rot:UI.rot, display:sc.display, orient:sc.orient, sizeClass:cls, axis:sc.axis, folded:sc.folded, fold:sc.fold||null,
                  band:sc.band||null, state:S, set:setState };
   let safe = null;
   const host = (x, y, w, h) => { const el = document.createElement("div"); el.className = "apphost";
@@ -257,15 +282,15 @@ function buildDevice(mode){
     // [A] iOS 26 SDK: centred on the open display with empty space around; closed = left of the status bar and camera.
     scr.appendChild(Object.assign(document.createElement("div"), { className:"void" }));
     let ww, wh, x, y, k;
-    if (sc.display === "outer"){ ww = DUO.legacyOuterWindow; wh = sc.h; x = 0; y = 0; k = 1; }
+    if (sc.orient === "outer"){ ww = DUO.legacyOuterWindow; wh = sc.h; x = 0; y = 0; k = 1; }
     else { k = Math.min(sc.h / DUO.legacyPhone.h, sc.w / DUO.legacyPhone.w, 1); ww = DUO.legacyPhone.w; wh = DUO.legacyPhone.h; x = (sc.w - ww*k)/2; y = (sc.h - wh*k)/2; }
     const win = host(x, y, ww, wh); win.classList.add("window");
     win.style.transform = `scale(${k})`; win.style.transformOrigin = "0 0"; win.style.borderRadius = sc.display === "outer" ? "0" : "28px";
     win.innerHTML = APP.phone({ ...base, w:ww, h:wh, legacy:true });
-    if (sc.display === "outer") drawRail(scr, sc);
+    if (sc.orient === "outer") drawRail(scr, sc);
   } else if (mode === "before"){
     // [A] iOS 27 SDK: fills most of the display but still avoids the status bar on the right edge; layout not redesigned.
-    const rail = ch.side === "right" ? DUO.column : 0;
+    const rail = ch.side === "right" ? DUO.column : 0;   // portrait / sideways: status sits in the top row, no side bar
     const el = host(0, 0, sc.w - rail, sc.h);
     el.innerHTML = APP.phone({ ...base, w:sc.w - rail, h:sc.h });
     if (rail){ drawRail(scr, sc); safe = { x:sc.w - rail, y:0, w:rail, h:sc.h }; }
@@ -302,7 +327,7 @@ function buildDevice(mode){
   }
   if (UI.ovSize){
     const t = document.createElement("div"); t.className = "sizetag";
-    t.textContent = `${sc.w}×${sc.h} pt · W ${cls.h} · H ${cls.v}` + (sc.display === "inner" && !sc.folded ? " · กางเรียบ: ไม่มีโซนกันรอยพับ" : "");
+    t.textContent = `${sc.w}×${sc.h} pt · W ${cls.h} · H ${cls.v}` + (sc.display === "inner" && !sc.folded ? " · กางเรียบ: ไม่มีโซนกันรอยพับ" : "") + (sc.orient === "outerLandscape" ? " · chrome ยังไม่ได้วัด" : "");
     scr.appendChild(t);
   }
   return { wrap, dev, scr, sc, mode };
@@ -358,7 +383,7 @@ function audit(d){
     const win = d.scr.querySelector(".window").getBoundingClientRect();
     out.push([ "bad", `ใช้จอแค่ ${Math.round((win.width*win.height)/(scrRect.width*scrRect.height)*100)}% ที่เหลือเป็นขอบดำ` ]);
   }
-  if (d.mode === "before" && UI.before === "stretched" && d.sc.orient !== "portrait") out.push([ "mid", "มีแถบดำด้านขวาตรง status (SDK 27.0)" ]);
+  if (d.mode === "before" && UI.before === "stretched" && (d.sc.orient === "outer" || d.sc.orient === "landscape")) out.push([ "mid", "มีแถบดำด้านขวาตรง status (SDK 27.0)" ]);
   let longest = 0;
   d.scr.querySelectorAll("[data-text]").forEach(el => { longest = Math.max(longest, el.getBoundingClientRect().width / k); });
   if (longest) out.push(longest > 620 ? [ "mid", `บรรทัดข้อความยาว ${Math.round(longest)} pt อ่านยาก (แนวทาง KXD ≤ 620)` ] : [ "ok", `บรรทัดข้อความยาวสุด ${Math.round(longest)} pt` ]);
@@ -409,13 +434,33 @@ function drawState(){
 
 function drawControls(){
   document.getElementById("poseSeg").innerHTML = Object.entries(POSES).map(([k,p]) =>
-    `<button data-v="${k}" aria-pressed="${UI.pose===k}">${p.label}<small>${p.sub}</small></button>`).join("");
+    `<button data-v="${k}" aria-pressed="${UI.pose===k}" title="${poseName(k, UI.rot)}">${POSE_ICON[k]}<small>${p.label}</small></button>`).join("") +
+    `<button data-v="rotate" aria-pressed="${!!UI.rot}" title="หมุนเครื่อง (R)">${POSE_ICON.rotate}<small>หมุน</small></button>`;
+  document.getElementById("poseNow").textContent = poseName(UI.pose, UI.rot);
   document.querySelectorAll("#modeSeg button").forEach(b => { b.setAttribute("aria-pressed", !UI.sbs && UI.mode === b.dataset.v); b.disabled = UI.sbs; });
   document.querySelectorAll("#beforeSeg button").forEach(b => { b.setAttribute("aria-pressed", UI.before === b.dataset.v); b.disabled = !UI.sbs && UI.mode !== "before"; });
   document.getElementById("foldBtn").textContent = UI.pose === "closed" ? "▶ กางเครื่อง" : "▶ พับเครื่อง";
 }
 
-/* ---------------- fold / unfold motion ---------------- */
+const POSE_ICON = {   // drawn after the simulator's toolbar icons
+  closed:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M14.5 6.5h.5"/></svg>',
+  half:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 6c-2.5-1.5-5.5-2-9-1.5v14c3.5-.5 6.5 0 9 1.5 2.5-1.5 5.5-2 9-1.5v-14c-3.5-.5-6.5 0-9 1.5z"/><path d="M12 6v14"/></svg>',
+  open:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/></svg>',
+  rotate:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="7" width="11" height="11" rx="1.5"/><path d="M4 9V6a2 2 0 0 1 2-2h4M8 2l2 2-2 2M20 15v3a2 2 0 0 1-2 2h-4M16 22l-2-2 2-2"/></svg>',
+};
+
+/* ---------------- fold / unfold / rotate motion ---------------- */
+function rotate(){
+  if (busy) return; busy = true;
+  const devs = [...document.querySelectorAll(".device")], dir = UI.rot ? 1 : -1;
+  Promise.all(devs.map(d => d.animate(
+    [ { transform:d.style.transform + " rotate(0deg)", opacity:1 }, { transform:d.style.transform + ` rotate(${dir*90}deg)`, opacity:0 } ],
+    { duration:280, easing:"cubic-bezier(.5,0,.75,0)", fill:"forwards" }).finished)).then(() => {
+      UI.rot = UI.rot ? 0 : 1; render(); busy = false;
+      document.querySelectorAll(".device").forEach(d => d.animate([ { opacity:0 }, { opacity:1 } ], { duration:220 }));
+      toastContinuity();
+    });
+}
 let busy = false;
 function goPose(next, announce = true){
   if (busy || next === UI.pose) return;
@@ -439,12 +484,12 @@ function goPose(next, announce = true){
 let toastT;
 function toastContinuity(){
   const t = document.getElementById("toast");
-  t.textContent = (APP.continuityNote ? APP.continuityNote(S) : "State เดิมยังอยู่") + " · " + POSES[UI.pose].label;
+  t.textContent = (APP.continuityNote ? APP.continuityNote(S) : "State เดิมยังอยู่") + " · " + poseName(UI.pose, UI.rot);
   t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 2200);
 }
 
 /* ---------------- wiring ---------------- */
-document.getElementById("poseSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (b) goPose(b.dataset.v); });
+document.getElementById("poseSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; b.dataset.v === "rotate" ? rotate() : goPose(b.dataset.v); });
 document.getElementById("foldBtn").addEventListener("click", () => goPose(UI.pose === "closed" ? "open" : "closed"));
 document.getElementById("modeSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (b && !b.disabled){ UI.mode = b.dataset.v; render(); } });
 document.getElementById("beforeSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (b && !b.disabled){ UI.before = b.dataset.v; render(); } });
@@ -458,17 +503,20 @@ document.getElementById("stage").addEventListener("click", e => {
   if (fn){ const patch = fn(S, arg); if (patch) setState(patch); }
 });
 window.addEventListener("resize", () => render());
-// keyboard: 1-4 poses, B/A modes, S side by side, F fold
+// keyboard: 1-3 poses, R rotate, B/A modes, S side by side, F fold
 window.addEventListener("keydown", e => {
-  const keys = Object.keys(POSES); const i = "1234".indexOf(e.key);
+  const keys = Object.keys(POSES); const i = "123".indexOf(e.key);
   if (i >= 0) goPose(keys[i]);
+  if (e.key === "r") rotate();
   if (e.key === "f") goPose(UI.pose === "closed" ? "open" : "closed");
   if (e.key === "b"){ UI.mode = "before"; render(); } if (e.key === "a"){ UI.mode = "adapted"; render(); }
   if (e.key === "s"){ UI.sbs = !UI.sbs; document.getElementById("sbs").checked = UI.sbs; render(); }
 });
-// URL params for recording: ?pose=open&mode=before&before=stretched&sbs=1&drawer=0
+// URL params for recording: ?pose=closed|half|open&rot=1&mode=before&before=stretched&sbs=1&drawer=0
 (() => { const q = new URLSearchParams(location.search);
-  if (POSES[q.get("pose")]) UI.pose = q.get("pose");
+  const legacy = { book:["half",0], tabletop:["half",1] }[q.get("pose")];
+  if (legacy){ UI.pose = legacy[0]; UI.rot = legacy[1]; } else if (POSES[q.get("pose")]) UI.pose = q.get("pose");
+  if (q.get("rot") === "1") UI.rot = 1;
   if ([ "before", "adapted" ].includes(q.get("mode"))) UI.mode = q.get("mode");
   if ([ "legacy", "stretched" ].includes(q.get("before"))) UI.before = q.get("before");
   if (q.get("sbs") === "1"){ UI.sbs = true; document.getElementById("sbs").checked = true; }
@@ -491,7 +539,7 @@ window.addEventListener("keydown", e => {
      APP.actions              { name(state, arg) => patch }, wired by data-act="name:arg"
      APP.describeState(S)     optional: readable state for the drawer
      APP.continuityNote(S)    optional: toast text after a fold
-   ctx = { w, h, pose, display:"outer"|"inner", orient:"outer"|"landscape"|"portrait", sizeClass:{h,v},
+   ctx = { w, h, pose:"closed"|"half"|"open", rot:0|1, display:"outer"|"inner", orient:"outer"|"outerLandscape"|"landscape"|"portrait", sizeClass:{h,v},
            axis:"v"|"h"|null, folded, fold:{x,y,w,h}, band:{x,y,w,h} (keep-out, 0 wide when flat),
            safe:{top,right,bottom,left}, margin, chromeSide:"right"|"top", state, legacy }
    Layout rules (from the simulator, see references/adapt-rules.md):
@@ -629,7 +677,7 @@ function outerAdapted(c){
       <div style="padding-right:${c.safe.right - m}px">${detailBody(s, m)}</div></div>
       <div style="position:absolute;left:${m}px;right:${R}px;bottom:20px">${cta(s)}</div></div>`;
   }
-  return `<div class="ke"><div class="scroll" data-scroll="list" style="padding-right:${c.safe.right}px">
+  return `<div class="ke"><div class="scroll" data-scroll="list" style="padding-right:${c.safe.right}px;padding-bottom:${c.safe.bottom}px">
     ${header(c)}
     <button data-tap class="sr" style="margin:0 ${m}px;width:calc(100% - ${2*m}px)">⌕ ค้นหาร้าน หรือเมนู</button>
     ${chips(s)}

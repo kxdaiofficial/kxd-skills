@@ -1,6 +1,6 @@
 ---
 name: iphone-duo-demo
-description: เอาหน้าจอแอปที่มีอยู่ (screenshot, Figma frame หรือโค้ด) มาปรับให้รองรับ iPhone Duo (จอพับของ Apple) แล้วทำเป็น demo HTML ที่มีแผง demo control ให้สลับท่าเครื่อง (ปิด / กาง / พับครึ่ง / ตั้งโต๊ะ), เทียบ Before กับ Adapted, เล่นพับ-กาง และโชว์ปุ่มที่ทับรอยพับ พร้อมรายงานสั้นถึง dev ใช้เมื่อผู้ใช้พูดว่า "ทำ demo iPhone Duo", "ปรับจอให้รองรับ iPhone Duo", "จอพับ", "foldable", "ซัพพอร์ต iPhone Duo", "demo control iphone duo", "แอปนี้บน iPhone Duo เป็นยังไง" หรือส่งหน้าจอมาพร้อมพูดถึง iPhone Duo
+description: เอาหน้าจอแอปที่มีอยู่ (screenshot, Figma frame หรือโค้ด) มาปรับให้รองรับ iPhone Duo (จอพับของ Apple) แล้วทำเป็น demo HTML ที่มีแผง demo control ให้สลับท่าเครื่องแบบเดียวกับแถบของ simulator (ปิด / พับครึ่ง / กาง + หมุนเครื่อง), เทียบ Before กับ Adapted, เล่นพับ-กาง และโชว์ปุ่มที่ทับรอยพับ พร้อมรายงานสั้นถึง dev ใช้เมื่อผู้ใช้พูดว่า "ทำ demo iPhone Duo", "ปรับจอให้รองรับ iPhone Duo", "จอพับ", "foldable", "ซัพพอร์ต iPhone Duo", "demo control iphone duo", "แอปนี้บน iPhone Duo เป็นยังไง" หรือส่งหน้าจอมาพร้อมพูดถึง iPhone Duo
 ---
 
 # iPhone Duo demo
@@ -53,7 +53,7 @@ description: เอาหน้าจอแอปที่มีอยู่ (sc
 3. ทุกจอต้องวาดเป็น HTML/CSS (ไม่ใช่แปะ screenshot) เพราะต้องยืด/จัดใหม่ได้ · รูปถ่ายในจอเดิมแทนด้วยสีหรือ gradient ได้ ถ้าไม่มีไฟล์รูป
 
 ## ขั้นที่ 6: ตรวจ demo ก่อนส่ง (ห้ามข้าม)
-เปิดด้วย browser ที่คุมได้ (Playwright, Claude in Chrome หรือ browser ในแอป Claude) แล้วถ่ายภาพครบ 4 ท่า × (Before SDK เก่า, Before ยืดเฉยๆ, Adapted) ใช้ URL param เช่น `duo-demo.html?pose=tabletop&mode=adapted&drawer=0`
+เปิดด้วย browser ที่คุมได้ (Playwright, Claude in Chrome หรือ browser ในแอป Claude) แล้วถ่ายภาพครบ 3 ท่า × 2 ทิศ (หมุน/ไม่หมุน) × (Before SDK เก่า, Before ยืดเฉยๆ, Adapted) ใช้ URL param เช่น `duo-demo.html?pose=half&rot=1&mode=adapted&drawer=0`
 เช็คว่า:
 - Adapted: แผงผลตรวจบอก "ไม่มีปุ่มทับรอยพับ" ในท่าพับครึ่ง/ตั้งโต๊ะ และ "ไม่มีปุ่มโดน status หรือปุ่มระบบบัง" **ทุกท่า** · ไม่มีข้อความล้น ไม่มี scrollbar แนวนอน
 - ผลตรวจผ่าน ≠ เสร็จ: เปิดภาพดูเองว่าหัวข้อไม่คร่อมรอยพับ, ปุ่มขนาดเท่ากัน, ไม่มีข้อมูลซ้ำ, ครึ่งจอไม่ว่างเปล่า
@@ -77,4 +77,4 @@ description: เอาหน้าจอแอปที่มีอยู่ (sc
 
 ## ส่งงาน
 บอกผู้ใช้ 3 อย่าง: path ของ `duo-demo.html` (เปิดใน browser ได้เลย), จุดพังหลักที่เจอ 1–3 ข้อ, ค่าไหนเป็นค่าประมาณ
-แนะนำการใช้: ปุ่ม 1–4 สลับท่า · F พับ/กาง · B / A สลับ Before/Adapted · S วางคู่ · `?drawer=0` ซ่อนแผงตอนอัดคลิป
+แนะนำการใช้: ปุ่ม 1–3 = ปิด / พับครึ่ง / กาง (เหมือนแถบของ simulator) · R หมุนเครื่อง · F พับ/กาง · B / A สลับ Before/Adapted · S วางคู่ · `?drawer=0` ซ่อนแผงตอนอัดคลิป
